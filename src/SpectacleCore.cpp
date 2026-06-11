@@ -157,13 +157,24 @@ SpectacleCore::SpectacleCore(QObject *parent)
             static const auto rectKey = u"rect"_s;
             m_videoPlatform->startRecording(output, VideoPlatform::Region, {{rectKey, rect}}, includePointer);
         } else {
+            // Hide the capture overlay synchronously before cropping the canvas. The capture
+            // windows are torn down via deleteLater(), so deleteWindows() does not destroy them
+            // immediately; without hiding them first, the still-visible overlay repaints the
+            // freshly-cropped (smaller) canvas, making the screenshot visibly jump to the centre
+            // of the screen for a frame.
+            SpectacleWindow::setVisibilityForAll(QWindow::Hidden);
             deleteWindows();
             m_annotationDocument->cropCanvas(rect);
             syncExportImage();
-            showViewerIfGuiMode();
             SpectacleWindow::setTitleForAll(SpectacleWindow::Unsaved);
             ExportManager::instance()->scanQRCode();
             const auto &exportActions = actions & ExportManager::AnyAction ? actions : autoExportActions();
+            // Don't flash the viewer window when we are going to quit immediately after a manual
+            // Save/Copy (quitAfterSaveCopyExport); the viewer is still shown when the user wants
+            // to keep editing.
+            if (!((exportActions & ExportManager::UserAction) && Settings::quitAfterSaveCopyExport())) {
+                showViewerIfGuiMode();
+            }
             ExportManager::instance()->exportImage(exportActions, outputUrl());
         }
     });
