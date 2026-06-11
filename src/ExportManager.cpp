@@ -15,6 +15,7 @@
 #include <QClipboard>
 #include <QDir>
 #include <QFileDialog>
+#include <QEventLoopLocker>
 #include <QImageWriter>
 #include <QLocale>
 #include <QLockFile>
@@ -28,6 +29,7 @@
 #include <QString>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
+#include <QTimer>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include <KIO/DeleteJob>
@@ -736,6 +738,11 @@ void ExportManager::exportImage(ExportManager::Actions actions, QUrl url)
     }
 
     if (success) {
+        // when copying to the clipboard, make sure the process stays long enough for transfer to be seen by the clipboard manager and start
+        QSharedPointer<QEventLoopLocker> lock(new QEventLoopLocker);
+        QTimer::singleShot(2000, [lock]() {
+        });
+
         Q_EMIT imageExported(actions, url);
     }
 }
